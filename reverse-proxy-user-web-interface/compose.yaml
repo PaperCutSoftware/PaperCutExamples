@@ -1,0 +1,38 @@
+# EXAMPLE ONLY - not supported by PaperCut and not intended for production use.
+# See README.md before using any part of this example.
+services:
+  anubis:
+    # Pin to a tested Anubis release in .env (see .env.example).
+    image: ghcr.io/techarohq/anubis:${ANUBIS_IMAGE_TAG:?Set ANUBIS_IMAGE_TAG in .env}
+    environment:
+      BIND: ":8080"
+      DIFFICULTY: "4"
+      SERVE_ROBOTS_TXT: "true"
+      # Address of the PaperCut MF Application Server, e.g. http://192.0.2.10:9191.
+      # Use the server's network IP address or DNS name, never localhost or 127.0.0.1.
+      TARGET: ${PAPERCUT_TARGET:?Set PAPERCUT_TARGET in .env}
+      # Load the bot policy in this directory instead of the Anubis default policy.
+      POLICY_FNAME: "/config/botPolicy.yaml"
+    volumes:
+      - ./botPolicy.yaml:/config/botPolicy.yaml:ro
+    healthcheck:
+      test: ["CMD", "anubis", "--healthcheck"]
+      interval: 5s
+      timeout: 30s
+      retries: 5
+      start_period: 500ms
+    # No "ports:" section on purpose. Anubis forwards every request to PaperCut MF,
+    # so it must only be reachable by HAProxy over the internal Compose network.
+
+  haproxy:
+    build:
+      context: .
+      args:
+        # Pin to a tested HAProxy release in .env (see .env.example).
+        HAPROXY_IMAGE_TAG: ${HAPROXY_IMAGE_TAG:?Set HAPROXY_IMAGE_TAG in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      anubis:
+        condition: service_healthy
